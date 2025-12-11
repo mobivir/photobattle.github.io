@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Битва фотографий</title>
+<style>
+  :root{
+    --bg:#00e3f0;
+    --frame-border: #000;
+    --button-bg:#072a7a;
+    --button-text:#fff;
+    --white:#fff;
+    --pink:#ff5fb8;
+    font-family: "Arial", "Helvetica", sans-serif;
+  }
+  html,body{height:100%;margin:0;}
+  body{
+    background:var(--bg);
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    padding:20px 10px;
+    box-sizing:border-box;
+  }
+
+  .page{
+    width:420px; /* близко к фото */
+    text-align:center;
+    position:relative;
+  }
+
+  .balance-box{
+    width:220px;
+    margin:0 auto 18px auto;
+    border:3px solid #000;
+    background:var(--white);
+    font-weight:700;
+    padding:8px 0;
+  }
+  .balance-box .label{font-size:24px;}
+  .balance-box .amount{font-size:28px;margin-top:6px;}
+
+  .frames{
+    display:flex;
+    justify-content:space-between;
+    gap:14px;
+    margin-bottom:14px;
+  }
+
+  .card{
+    width:190px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+  }
+
+  .photo-frame{
+    width:100%;
+    height:260px;
+    border:6px solid #000;
+    background:#fff;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-sizing:border-box;
+    position:relative;
+    overflow:hidden;
+  }
+  .photo-frame img{
+    max-width:100%;
+    max-height:100%;
+    object-fit:cover;
+  }
+  .placeholder{
+    color:#000;
+    font-weight:700;
+    font-size:16px;
+    text-align:center;
+    padding:10px;
+  }
+
+  .likes-box{
+    margin-top:8px;
+    width:100%;
+    border:4px solid #000;
+    background:#fff;
+    padding:6px 0;
+    font-weight:700;
+  }
+  .likes-box .title{font-size:18px;}
+  .likes-box .value{font-size:22px;margin-top:4px;}
+
+  .controls{
+    display:flex;
+    justify-content:space-between;
+    margin-top:28px;
+    gap:14px;
+  }
+  .btn{
+    background:var(--button-bg);
+    color:var(--button-text);
+    padding:18px 12px;
+    border-radius:4px;
+    display:inline-block;
+    cursor:pointer;
+    font-weight:700;
+    width:190px;
+    box-sizing:border-box;
+    border:0;
+    font-size:22px;
+  }
+
+  /* promo button (маленькая внизу центр) */
+  .promo-btn{
+    position:fixed;
+    left:50%;
+    transform:translateX(-50%);
+    bottom:14px;
+    z-index:2100;
+    background:#072a7a;
+    color:#fff;
+    padding:8px 14px;
+    font-size:14px;
+    border-radius:8px;
+    border:0;
+    cursor:pointer;
+    font-weight:700;
+    box-shadow:0 6px 16px rgba(0,0,0,0.2);
+  }
+
+  /* modal */
+  .modal-back{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.4);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    z-index:2000;
+  }
+  .modal{
+    background:#fff;
+    padding:18px;
+    width:360px;
+    border-radius:6px;
+    position:relative;
+    box-shadow:0 8px 22px rgba(0,0,0,0.4);
+    text-align:left;
+  }
+  .modal .close{
+    position:absolute;
+    right:8px;
+    top:6px;
+    background:#eee;
+    border-radius:50%;
+    width:28px;
+    height:28px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    font-weight:700;
+  }
+  .modal h3{margin:0 0 8px 0;}
+  .modal input{
+    width:100%;
+    padding:10px;
+    font-size:16px;
+    box-sizing:border-box;
+    margin-bottom:10px;
+  }
+  .modal .submit{
+    background:var(--button-bg);
+    color:var(--button-text);
+    padding:10px 12px;
+    width:100%;
+    border:0;
+    font-weight:700;
+    cursor:pointer;
+  }
+
+  /* pink bubble */
+  .bubble{
+    position:absolute;
+    width:18px;
+    height:18px;
+    border-radius:50%;
+    background:var(--pink);
+    z-index:150;
+    pointer-events:none;
+    animation:fly 700ms ease-out forwards;
+    box-shadow:0 4px 8px rgba(0,0,0,0.2);
+  }
+  @keyframes fly{
+    0%{transform:translateY(0) scale(0.8);opacity:1;}
+    40%{transform:translateY(-50px) scale(1.05);opacity:1;}
+    100%{transform:translateY(-120px) scale(0.6);opacity:0;}
+  }
+
+  /* small helpers */
+  .small-note{font-size:12px;color:#000;margin-top:6px;}
+  .hidden{display:none !important;}
+</style>
+</head>
+<body>
+  <div class="page" role="application">
+    <div class="balance-box" id="balanceBox" title="Баланс">
+      <div class="label">БАЛАНС</div>
+      <div class="amount" id="balanceAmount">0</div>
+    </div>
+
+    <div class="frames">
+      <div class="card">
+        <div class="photo-frame" id="userFrame" aria-label="Ваша фотография">
+          <div class="placeholder" id="userPlaceholder">ВАША<br>ФОТОГРАФИЯ</div>
+        </div>
+        <div class="likes-box">
+          <div class="title">КОЛ-ВО ЛАЙКОВ</div>
+          <div class="value" id="userLikes">0 %</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="photo-frame" id="opponentFrame" aria-label="Фотография соперника">
+          <div class="placeholder" id="opponentPlaceholder">ФОТОГРАФИЯ<br>СОПЕРНИКА</div>
+        </div>
+        <div class="likes-box">
+          <div class="title">КОЛ-ВО ЛАЙКОВ</div>
+          <div class="value" id="opponentLikes">0 %</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <!-- Hidden real file input -->
+      <input id="fileInput" type="file" accept="image/*" class="hidden" />
+      <button id="uploadBtn" class="btn">ЗАГРУЗИТЬ<br>ФОТО</button>
+
+      <button id="startBtn" class="btn">НАЧАТЬ<br>БАТЛ</button>
+    </div>
+
+    <!-- Modal for withdraw -->
+    <div class="modal-back" id="modalBack">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="close" id="modalClose">Х</div>
+        <h3 id="modalTitle">Вывод средств</h3>
+        <label>Введите 16-значный номер карты (формат: 1234 1234 1234 1234)</label>
+        <input id="cardInput" placeholder="1234 1234 1234 1234" inputmode="numeric" />
+        <button class="submit" id="withdrawBtn">Вывести</button>
+        <div class="small-note" id="modalMessage"></div>
+      </div>
+    </div>
+
+    <!-- Promo button (нижняя центральная часть) -->
+    <button id="promoBtn" class="promo-btn">промокод</button>
+
+    <!-- Promo Modal -->
+    <div class="modal-back" id="promoBack">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="promoTitle">
+        <div class="close" id="promoClose">Х</div>
+        <h3 id="promoTitle">Введите промокод</h3>
+        <label>Введите промокод:</label>
+        <input id="promoInput" placeholder="Введите промокод" />
+        <button class="submit" id="promoActivate">Активировать</button>
+        <div class="small-note" id="promoMessage"></div>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+(function(){
+  const uploadBtn = document.getElementById('uploadBtn');
+  const fileInput = document.getElementById('fileInput');
+  const userFrame = document.getElementById('userFrame');
+  const userPlaceholder = document.getElementById('userPlaceholder');
+  const opponentFrame = document.getElementById('opponentFrame');
+  const opponentPlaceholder = document.getElementById('opponentPlaceholder');
+  const startBtn = document.getElementById('startBtn');
+  const userLikesEl = document.getElementById('userLikes');
+  const opponentLikesEl = document.getElementById('opponentLikes');
+  const balanceAmountEl = document.getElementById('balanceAmount');
+  const modalBack = document.getElementById('modalBack');
+  const modalClose = document.getElementById('modalClose');
+  const cardInput = document.getElementById('cardInput');
+  const withdrawBtn = document.getElementById('withdrawBtn');
+  const modalMessage = document.getElementById('modalMessage');
+  const balanceBox = document.getElementById('balanceBox');
+
+  // Promo elements
+  const promoBtn = document.getElementById('promoBtn');
+  const promoBack = document.getElementById('promoBack');
+  const promoClose = document.getElementById('promoClose');
+  const promoInput = document.getElementById('promoInput');
+  const promoActivate = document.getElementById('promoActivate');
+  const promoMessage = document.getElementById('promoMessage');
+
+  let userImg = null;
+  let opponentImg = null;
+  let userLikes = 0;
+  let opponentLikes = 0;
+  let balance = 0;
+  let battleActive = false;
+
+  // Helper: format percent display with 1 decimal if needed but show integer if whole.
+  function displayPercent(v){
+    if (Number.isInteger(v)) return v + ' %';
+    return v.toFixed(1).replace('.',',') + ' %';
+  }
+
+  function updateDisplays(){
+    userLikesEl.textContent = displayPercent(userLikes);
+    opponentLikesEl.textContent = displayPercent(opponentLikes);
+    balanceAmountEl.textContent = balance;
+  }
+
+  // File upload
+  uploadBtn.addEventListener('click', ()=> fileInput.click());
+  fileInput.addEventListener('change', (e)=>{
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    setUserImage(url);
+    uploadBtn.classList.add('hidden'); // hide upload button
+  });
+
+  function setUserImage(src){
+    // remove placeholder and add img
+    userPlaceholder.classList.add('hidden');
+    if (userImg) userImg.remove();
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = 'Ваша фотография';
+    img.draggable = false;
+    userFrame.appendChild(img);
+    userImg = img;
+  }
+
+  function setOpponentImage(src){
+    opponentPlaceholder.classList.add('hidden');
+    if (opponentImg) opponentImg.remove();
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = 'Фотография соперника';
+    img.draggable = false;
+    opponentFrame.appendChild(img);
+    opponentImg = img;
+  }
+
+  // Start battle: fetch a random person photo from internet and enable clicking
+  startBtn.addEventListener('click', async ()=>{
+    // fetch from unsplash random portrait (no API key required using source.unsplash)
+    // If CORS prevents loading, Picsum fallback will work.
+    startBtn.classList.add('hidden');
+
+    // Choose random source among a few to increase variability
+    const sources = [
+      "https://source.unsplash.com/random/400x520/?portrait,person",
+      "https://thispersondoesnotexist.com/image",
+      "https://picsum.photos/400/520?random=" + Math.floor(Math.random()*1000),
+      "https://source.unsplash.com/random/400x520/?face,person"
+    ];
+    // try each until one loads
+    let found = false;
+    for (let i=0;i<sources.length && !found;i++){
+      try{
+        await tryLoadOpponent(sources[i]);
+        found = true;
+      }catch(err){
+        // failed, try next
+      }
+    }
+    // After opponent image set, enable clicks on user's frame
+    battleActive = true;
+    userFrame.style.cursor = 'pointer';
+  });
+
+  // Try loading image and set
+  function tryLoadOpponent(url){
+    return new Promise((resolve,reject)=>{
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = ()=> {
+        setOpponentImage(url);
+        resolve();
+      };
+      img.onerror = ()=> reject(new Error('load error'));
+      img.src = url + ((url.includes('?')) ? '&_=' + Date.now() : '');
+    });
+  }
+
+  // Handle clicks on user frame to produce bubble and update percents.
+  userFrame.addEventListener('click', (e)=>{
+    if (!battleActive) return;
+    // must have user image loaded
+    if (!userImg) return;
+
+    spawnBubble(e);
+
+    // Randomly choose pattern: A or B
+    const pick = Math.random() < 0.5 ? 'A' : 'B';
+    if (pick === 'A'){
+      userLikes = +(userLikes + 1).toFixed(1);
+      opponentLikes = +(opponentLikes + 0.5).toFixed(1);
+    } else {
+      userLikes = +(userLikes + 0.5).toFixed(1);
+      opponentLikes = +(opponentLikes + 1).toFixed(1);
+    }
+
+    // Ensure rounding to at most 1 decimal; if value becomes integer, store as integer.
+    userLikes = (Math.abs(userLikes - Math.round(userLikes)) < 1e-9) ? Math.round(userLikes) : +userLikes.toFixed(1);
+    opponentLikes = (Math.abs(opponentLikes - Math.round(opponentLikes)) < 1e-9) ? Math.round(opponentLikes) : +opponentLikes.toFixed(1);
+
+    updateDisplays();
+    checkThresholds();
+  });
+
+  function spawnBubble(e){
+    // Create small pink circle near click position in userFrame and animate upward.
+    const rect = userFrame.getBoundingClientRect();
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    // position relative to userFrame
+    const x = Math.max(8, Math.min(rect.width-28, (e.clientX - rect.left) - 9));
+    const y = Math.max(8, Math.min(rect.height-18, (e.clientY - rect.top) - 9));
+    bubble.style.left = x + 'px';
+    bubble.style.top = y + 'px';
+    userFrame.appendChild(bubble);
+    // remove after animation
+    setTimeout(()=> bubble.remove(), 900);
+  }
+
+  // Check thresholds
+  function checkThresholds(){
+    // If user's likes >= 100 -> add 10000 to balance and reset likes and show start button
+    if (userLikes >= 100){
+      balance = Math.round(balance + 10000);
+      userLikes = 0;
+      opponentLikes = 0;
+      battleActive = false;
+      userFrame.style.cursor = 'default';
+      startBtn.classList.remove('hidden');
+      updateDisplays();
+      return;
+    }
+    // If opponent >=100 -> decrease balance by quarter and reset likes and show start button
+    if (opponentLikes >= 100){
+      const decrease = Math.round(balance / 4);
+      balance = Math.max(0, balance - decrease);
+      userLikes = 0;
+      opponentLikes = 0;
+      battleActive = false;
+      userFrame.style.cursor = 'default';
+      startBtn.classList.remove('hidden');
+      updateDisplays();
+      return;
+    }
+    updateDisplays();
+    // If balance reaches threshold for withdraw enabling
+    if (balance >= 200000){
+      // add click handler to balance box to open modal (ensure only one listener)
+      balanceBox.style.cursor = 'pointer';
+      if (!balanceBox._withdrawHandlerAdded) {
+        balanceBox.addEventListener('click', openModalOnce);
+        balanceBox._withdrawHandlerAdded = true;
+      }
+    } else {
+      balanceBox.style.cursor = 'default';
+    }
+  }
+
+  // Make sure open modal only attaches once
+  function openModalOnce(){
+    modalBack.style.display = 'flex';
+    modalMessage.textContent = '';
+    cardInput.value = '';
+  }
+
+  modalClose.addEventListener('click', ()=> modalBack.style.display = 'none');
+  modalBack.addEventListener('click', (e)=> { if (e.target === modalBack) modalBack.style.display = 'none'; });
+
+  // Validate card: accept format "1234123412341234" or "1234 1234 1234 1234"
+  function validateCard(input){
+    const digits = input.replace(/\s+/g,'');
+    if (!/^\d{16}$/.test(digits)) return false;
+    return true;
+  }
+
+  withdrawBtn.addEventListener('click', ()=>{
+    const v = cardInput.value.trim();
+    if (!validateCard(v)){
+      modalMessage.style.color = 'crimson';
+      modalMessage.textContent = 'Неверный формат карты. Введите 16 цифр.';
+      return;
+    }
+    // success
+    modalMessage.style.color = 'green';
+    modalMessage.textContent = 'Ваш запрос принят!!! Ваша сумма будет перечислена на указанную вами карту в течении 96 часов (4 дня).';
+    // reset balance
+    balance = 0;
+    updateDisplays();
+    // hide modal after short delay so user can read
+    setTimeout(()=> modalBack.style.display = 'none', 2000);
+  });
+
+  // Promo handlers
+  promoBtn.addEventListener('click', ()=>{
+    promoBack.style.display = 'flex';
+    promoMessage.textContent = '';
+    promoInput.value = '';
+  });
+  promoClose.addEventListener('click', ()=> promoBack.style.display = 'none');
+  promoBack.addEventListener('click', (e)=> { if (e.target === promoBack) promoBack.style.display = 'none'; });
+
+  promoActivate.addEventListener('click', ()=>{
+    const code = promoInput.value.trim();
+    if (code === "PROMO") {
+      balance = Math.round(balance + 200000);
+      promoMessage.style.color = 'green';
+      promoMessage.textContent = 'Промокод успешно активирован! +200000';
+      updateDisplays();
+      checkThresholds();
+      // close after short pause
+      setTimeout(()=> promoBack.style.display = 'none', 1600);
+    } else {
+      promoMessage.style.color = 'crimson';
+      promoMessage.textContent = 'Неверный промокод';
+    }
+  });
+
+  // Extra: clicking user's likes when battle inactive does nothing
+  // Initialization: update displays
+  updateDisplays();
+
+  // Accessibility: allow pressing Enter on start or upload buttons
+  startBtn.addEventListener('keyup', (e)=>{ if (e.key === 'Enter') startBtn.click(); });
+  uploadBtn.addEventListener('keyup', (e)=>{ if (e.key === 'Enter') uploadBtn.click(); });
+
+  // Make balance clickable only when >=200000 - ensure check on any change to balance:
+  checkThresholds();
+
+  // Optional: expose a function to artificially add to balance for testing by double-clicking balance
+  balanceBox.addEventListener('dblclick', ()=>{
+    // debug: add 10000 on double click (remove if undesired)
+    balance += 10000;
+    updateDisplays();
+    checkThresholds();
+  });
+
+})();
+</script>
+</body>
+</html>
